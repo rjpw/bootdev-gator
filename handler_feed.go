@@ -3,13 +3,53 @@ package main
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"html"
 	"io"
 	"net/http"
+	"time"
 
+	"github.com/google/uuid"
+	"github.com/rjpw/bootdev-gator/internal/database"
 	"github.com/rjpw/bootdev-gator/internal/integration"
 )
+
+func handleAddFeed(s *state, cmd command) error {
+
+	if len(cmd.args) < 2 {
+		return errors.New("usage: addfeed <name> <url>")
+	}
+
+	ctx := context.Background()
+
+	name := cmd.args[0]
+	url := cmd.args[1]
+
+	_, err := s.db.GetFeedByName(ctx, name)
+	if err != nil {
+
+		timeNow := time.Now()
+		feedID := uuid.New()
+		user, err := s.db.GetUserByName(ctx, s.config.CurrentUsername)
+		if err != nil {
+			return errors.New("Cannot add feed for unregistered user " + s.config.CurrentUsername)
+		}
+
+		_, err = s.db.CreateFeed(ctx, database.CreateFeedParams{
+			ID:        feedID,
+			CreatedAt: timeNow,
+			UpdatedAt: timeNow,
+			Name:      name,
+			Url:       url,
+			UserID:    user.ID,
+		})
+		return err
+	}
+
+	return nil
+
+}
 
 func handleAgg(s *state, cmd command) error {
 
