@@ -76,6 +76,23 @@ func handleAgg(s *state, cmd command) error {
 
 }
 
+func handleFeeds(s *state, cmd command) error {
+	ctx := context.Background()
+	feeds, err := s.db.GetFeeds(ctx)
+	if err != nil {
+		return fmt.Errorf("error retrieving feeds: %w", err)
+	}
+
+	for i := range feeds {
+		feed := feeds[i]
+		fmt.Print("Feed name: ", feed.Name,
+			"\n  URL: ", feed.Url,
+			"\n  Created By: ",
+			feed.Name_2, "\n")
+	}
+	return nil
+}
+
 func fetchFeed(ctx context.Context, feedURL string) (*integration.RSSFeed, error) {
 
 	req, err := http.NewRequestWithContext(ctx, "GET", feedURL, nil)
