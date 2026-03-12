@@ -88,7 +88,7 @@ func handleFeeds(s *state, cmd command) error {
 		fmt.Print("Feed name: ", feed.Name,
 			"\n  URL: ", feed.Url,
 			"\n  Created By: ",
-			feed.Name_2, "\n")
+			feed.CreatedBy, "\n")
 	}
 	return nil
 }

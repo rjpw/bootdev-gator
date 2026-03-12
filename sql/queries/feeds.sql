@@ -11,7 +11,8 @@ VALUES (
 RETURNING *;
 
 -- name: GetFeeds :many
-SELECT * FROM feeds
+SELECT feeds.name, feeds.url, users.name as created_by
+FROM feeds
 INNER JOIN users
 ON feeds.user_id = users.id;
 
