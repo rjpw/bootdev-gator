@@ -26,8 +26,10 @@ func handleAddFeed(s *state, cmd command) error {
 	name := cmd.args[0]
 	url := cmd.args[1]
 
-	_, err := s.db.GetFeedByName(ctx, name)
+	feed, err := s.db.GetFeedByUrl(ctx, url)
 	if err != nil {
+
+		// there is no feed at that url, so add it
 
 		timeNow := time.Now()
 		feedID := uuid.New()
@@ -36,7 +38,7 @@ func handleAddFeed(s *state, cmd command) error {
 			return errors.New("Cannot add feed for unregistered user " + s.config.CurrentUsername)
 		}
 
-		_, err = s.db.CreateFeed(ctx, database.CreateFeedParams{
+		feed, err = s.db.CreateFeed(ctx, database.CreateFeedParams{
 			ID:        feedID,
 			CreatedAt: timeNow,
 			UpdatedAt: timeNow,
@@ -44,9 +46,16 @@ func handleAddFeed(s *state, cmd command) error {
 			Url:       url,
 			UserID:    user.ID,
 		})
-		return err
 	}
 
+	// follow your own feed
+	followArgs := []string{url}
+	err = handleFollow(s, command{name: "follow", args: followArgs})
+	if err != nil {
+		return errors.New("Failed to follow newly registered feed for url" + url)
+	}
+
+	fmt.Println("Added feed with ID " + feed.ID.String())
 	return nil
 
 }
