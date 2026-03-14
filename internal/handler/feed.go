@@ -16,7 +16,7 @@ import (
 	"github.com/rjpw/bootdev-gator/internal/integration"
 )
 
-func AddFeed(s *app.State, cmd app.Command) error {
+func AddFeed(s *app.State, cmd app.Command, user database.User) error {
 	if len(cmd.Args) < 2 {
 		return errors.New("usage: addfeed <name> <url>")
 	}
@@ -28,14 +28,8 @@ func AddFeed(s *app.State, cmd app.Command) error {
 	feed, err := s.DB.GetFeedByUrl(ctx, url)
 	if err != nil {
 		timeNow := time.Now()
-		feedID := uuid.New()
-		user, err := s.DB.GetUserByName(ctx, s.Config.CurrentUsername)
-		if err != nil {
-			return errors.New("Cannot add feed for unregistered user " + s.Config.CurrentUsername)
-		}
-
 		feed, err = s.DB.CreateFeed(ctx, database.CreateFeedParams{
-			ID:        feedID,
+			ID:        uuid.New(),
 			CreatedAt: timeNow,
 			UpdatedAt: timeNow,
 			Name:      name,
@@ -47,7 +41,7 @@ func AddFeed(s *app.State, cmd app.Command) error {
 		}
 	}
 
-	err = Follow(s, app.Command{Name: "follow", Args: []string{url}})
+	err = Follow(s, app.Command{Name: "follow", Args: []string{url}}, user)
 	if err != nil {
 		return errors.New("Failed to follow newly registered feed for url " + url)
 	}
@@ -56,7 +50,7 @@ func AddFeed(s *app.State, cmd app.Command) error {
 	return nil
 }
 
-func Agg(s *app.State, cmd app.Command) error {
+func Agg(s *app.State, cmd app.Command, user database.User) error {
 	ctx := context.Background()
 
 	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
@@ -77,7 +71,7 @@ func Agg(s *app.State, cmd app.Command) error {
 	return nil
 }
 
-func Feeds(s *app.State, cmd app.Command) error {
+func Feeds(s *app.State, cmd app.Command, user database.User) error {
 	ctx := context.Background()
 	feeds, err := s.DB.GetFeeds(ctx)
 	if err != nil {

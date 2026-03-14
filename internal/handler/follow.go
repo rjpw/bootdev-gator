@@ -11,18 +11,13 @@ import (
 	"github.com/rjpw/bootdev-gator/internal/database"
 )
 
-func Follow(s *app.State, cmd app.Command) error {
+func Follow(s *app.State, cmd app.Command, user database.User) error {
 	if len(cmd.Args) < 1 {
 		return errors.New("usage: follow <url>")
 	}
 
 	ctx := context.Background()
 	url := cmd.Args[0]
-
-	user, err := s.DB.GetUserByName(ctx, s.Config.CurrentUsername)
-	if err != nil {
-		return errors.New("Cannot add feed for unregistered user " + s.Config.CurrentUsername)
-	}
 
 	feed, err := s.DB.GetFeedByUrl(ctx, url)
 	if err != nil {
@@ -44,7 +39,7 @@ func Follow(s *app.State, cmd app.Command) error {
 	return nil
 }
 
-func Following(s *app.State, cmd app.Command) error {
+func Following(s *app.State, cmd app.Command, user database.User) error {
 	ctx := context.Background()
 	follows, err := s.DB.GetFollowing(ctx, s.Config.CurrentUsername)
 	if err != nil {

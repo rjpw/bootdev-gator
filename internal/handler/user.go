@@ -45,10 +45,8 @@ func Register(s *app.State, cmd app.Command) error {
 	_, err := s.DB.GetUserByName(ctx, username)
 	if err != nil {
 		timeNow := time.Now()
-		userID := uuid.New()
-
 		insertedUser, err := s.DB.CreateUser(ctx, database.CreateUserParams{
-			ID:        userID,
+			ID:        uuid.New(),
 			CreatedAt: timeNow,
 			UpdatedAt: timeNow,
 			Name:      username,
@@ -70,11 +68,11 @@ func Register(s *app.State, cmd app.Command) error {
 	return errors.New("User " + username + " already exists")
 }
 
-func Reset(s *app.State, cmd app.Command) error {
+func Reset(s *app.State, cmd app.Command, user database.User) error {
 	return s.DB.DangerouslyResetUsers(context.Background())
 }
 
-func Users(s *app.State, cmd app.Command) error {
+func Users(s *app.State, cmd app.Command, user database.User) error {
 	ctx := context.Background()
 	users, err := s.DB.GetUsers(ctx)
 	if err != nil {
@@ -82,11 +80,11 @@ func Users(s *app.State, cmd app.Command) error {
 	}
 
 	for i := range users {
-		user := users[i]
-		if user.Name == s.Config.CurrentUsername {
-			fmt.Printf("* %s (current)\n", user.Name)
+		u := users[i]
+		if u.Name == s.Config.CurrentUsername {
+			fmt.Printf("* %s (current)\n", u.Name)
 		} else {
-			fmt.Printf("* %s\n", user.Name)
+			fmt.Printf("* %s\n", u.Name)
 		}
 	}
 	return nil

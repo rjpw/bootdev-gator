@@ -14,6 +14,8 @@ type Command struct {
 
 type Handler func(*State, Command) error
 
+type AuthenticatedHandler func(*State, Command, database.User) error
+
 type State struct {
 	DB     *database.Queries
 	Config *config.Config
