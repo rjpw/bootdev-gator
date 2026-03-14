@@ -1,4 +1,4 @@
-package main
+package handler
 
 import (
 	"context"
@@ -11,34 +11,30 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/rjpw/bootdev-gator/internal/app"
 	"github.com/rjpw/bootdev-gator/internal/database"
 	"github.com/rjpw/bootdev-gator/internal/integration"
 )
 
-func handleAddFeed(s *state, cmd command) error {
-
-	if len(cmd.args) < 2 {
+func AddFeed(s *app.State, cmd app.Command) error {
+	if len(cmd.Args) < 2 {
 		return errors.New("usage: addfeed <name> <url>")
 	}
 
 	ctx := context.Background()
+	name := cmd.Args[0]
+	url := cmd.Args[1]
 
-	name := cmd.args[0]
-	url := cmd.args[1]
-
-	feed, err := s.db.GetFeedByUrl(ctx, url)
+	feed, err := s.DB.GetFeedByUrl(ctx, url)
 	if err != nil {
-
-		// there is no feed at that url, so add it
-
 		timeNow := time.Now()
 		feedID := uuid.New()
-		user, err := s.db.GetUserByName(ctx, s.config.CurrentUsername)
+		user, err := s.DB.GetUserByName(ctx, s.Config.CurrentUsername)
 		if err != nil {
-			return errors.New("Cannot add feed for unregistered user " + s.config.CurrentUsername)
+			return errors.New("Cannot add feed for unregistered user " + s.Config.CurrentUsername)
 		}
 
-		feed, err = s.db.CreateFeed(ctx, database.CreateFeedParams{
+		feed, err = s.DB.CreateFeed(ctx, database.CreateFeedParams{
 			ID:        feedID,
 			CreatedAt: timeNow,
 			UpdatedAt: timeNow,
@@ -46,26 +42,23 @@ func handleAddFeed(s *state, cmd command) error {
 			Url:       url,
 			UserID:    user.ID,
 		})
+		if err != nil {
+			return err
+		}
 	}
 
-	// follow your own feed
-	followArgs := []string{url}
-	err = handleFollow(s, command{name: "follow", args: followArgs})
+	err = Follow(s, app.Command{Name: "follow", Args: []string{url}})
 	if err != nil {
-		return errors.New("Failed to follow newly registered feed for url" + url)
+		return errors.New("Failed to follow newly registered feed for url " + url)
 	}
 
 	fmt.Println("Added feed with ID " + feed.ID.String())
 	return nil
-
 }
 
-func handleAgg(s *state, cmd command) error {
-
+func Agg(s *app.State, cmd app.Command) error {
 	ctx := context.Background()
 
-	// default to wagslane for first tests only
-	// and presumably use cmd.args[0] when proven
 	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
 	if err != nil {
 		return fmt.Errorf("Error aggregating feed: %w", err)
@@ -82,12 +75,11 @@ func handleAgg(s *state, cmd command) error {
 
 	fmt.Printf("%v", feed)
 	return nil
-
 }
 
-func handleFeeds(s *state, cmd command) error {
+func Feeds(s *app.State, cmd app.Command) error {
 	ctx := context.Background()
-	feeds, err := s.db.GetFeeds(ctx)
+	feeds, err := s.DB.GetFeeds(ctx)
 	if err != nil {
 		return fmt.Errorf("error retrieving feeds: %w", err)
 	}
@@ -103,7 +95,6 @@ func handleFeeds(s *state, cmd command) error {
 }
 
 func fetchFeed(ctx context.Context, feedURL string) (*integration.RSSFeed, error) {
-
 	req, err := http.NewRequestWithContext(ctx, "GET", feedURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving feed: %w", err)

@@ -6,49 +6,47 @@ import (
 	"os"
 
 	_ "github.com/lib/pq"
+	"github.com/rjpw/bootdev-gator/internal/app"
 	"github.com/rjpw/bootdev-gator/internal/config"
 	"github.com/rjpw/bootdev-gator/internal/database"
+	"github.com/rjpw/bootdev-gator/internal/handler"
 )
 
 func main() {
-
 	cfg, err := config.Read()
 	if err != nil {
 		fmt.Printf("Error reading config %v", err)
-
 	}
 
 	db, err := sql.Open("postgres", cfg.DBURL)
 	dbQueries := database.New(db)
 
-	s := state{dbQueries, &cfg}
+	s := &app.State{DB: dbQueries, Config: &cfg}
 
-	cmds := commands{
-		handlers: make(map[string]func(*state, command) error),
-	}
+	cmds := app.NewRegistry()
 
-	cmds.register("login", handlerLogin)
-	cmds.register("register", handlerRegister)
-	cmds.register("reset", handleReset)
-	cmds.register("users", handleUsers)
-	cmds.register("agg", handleAgg)
-	cmds.register("addfeed", handleAddFeed)
-	cmds.register("feeds", handleFeeds)
-	cmds.register("follow", handleFollow)
-	cmds.register("following", handleFollowing)
+	// public commands
+	cmds.Register("login", handler.Login)
+	cmds.Register("register", handler.Register)
+
+	// authenticated commands
+	cmds.Register("reset", app.RequireLogin(handler.Reset))
+	cmds.Register("users", app.RequireLogin(handler.Users))
+	cmds.Register("agg", app.RequireLogin(handler.Agg))
+	cmds.Register("addfeed", app.RequireLogin(handler.AddFeed))
+	cmds.Register("feeds", app.RequireLogin(handler.Feeds))
+	cmds.Register("follow", app.RequireLogin(handler.Follow))
+	cmds.Register("following", app.RequireLogin(handler.Following))
 
 	if len(os.Args) < 2 {
-		fmt.Println("Usage: gator <commmand> [args]")
+		fmt.Println("Usage: gator <command> [args]")
 		os.Exit(1)
 	}
 
 	args := os.Args[1:]
-	err = cmds.run(&s, command{args[0], args[1:]})
+	err = cmds.Run(s, app.Command{Name: args[0], Args: args[1:]})
 	if err != nil {
 		fmt.Println(err)
 		os.Exit(1)
 	}
-
-	os.Exit(0)
-
 }

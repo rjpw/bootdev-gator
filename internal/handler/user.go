@@ -1,4 +1,4 @@
-package main
+package handler
 
 import (
 	"context"
@@ -7,48 +7,47 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/rjpw/bootdev-gator/internal/app"
 	"github.com/rjpw/bootdev-gator/internal/config"
 	"github.com/rjpw/bootdev-gator/internal/database"
 )
 
-func handlerLogin(s *state, cmd command) error {
-	if len(cmd.args) == 0 {
+func Login(s *app.State, cmd app.Command) error {
+	if len(cmd.Args) == 0 {
 		return errors.New("arg: username required")
 	}
 
 	ctx := context.Background()
-	username := cmd.args[0]
+	username := cmd.Args[0]
 
-	user, err := s.db.GetUserByName(ctx, username)
+	user, err := s.DB.GetUserByName(ctx, username)
 	if err != nil {
 		return err
 	}
 
-	err = config.SetUser(s.config, user.Name)
+	err = config.SetUser(s.Config, user.Name)
 	if err != nil {
 		return err
 	}
 
-	fmt.Printf("Username set to %s\n", s.config.CurrentUsername)
+	fmt.Printf("Username set to %s\n", s.Config.CurrentUsername)
 	return nil
 }
 
-func handlerRegister(s *state, cmd command) error {
-	if len(cmd.args) == 0 {
+func Register(s *app.State, cmd app.Command) error {
+	if len(cmd.Args) == 0 {
 		return errors.New("arg: username required")
 	}
 
 	ctx := context.Background()
-	username := cmd.args[0]
+	username := cmd.Args[0]
 
-	_, err := s.db.GetUserByName(ctx, username)
+	_, err := s.DB.GetUserByName(ctx, username)
 	if err != nil {
-		// missing user means we can proceed
-
 		timeNow := time.Now()
 		userID := uuid.New()
 
-		insertedUser, err := s.db.CreateUser(ctx, database.CreateUserParams{
+		insertedUser, err := s.DB.CreateUser(ctx, database.CreateUserParams{
 			ID:        userID,
 			CreatedAt: timeNow,
 			UpdatedAt: timeNow,
@@ -58,7 +57,7 @@ func handlerRegister(s *state, cmd command) error {
 			return err
 		}
 
-		err = config.SetUser(s.config, insertedUser.Name)
+		err = config.SetUser(s.Config, insertedUser.Name)
 		if err != nil {
 			return err
 		}
@@ -69,37 +68,26 @@ func handlerRegister(s *state, cmd command) error {
 	}
 
 	return errors.New("User " + username + " already exists")
-
 }
 
-func handleReset(s *state, cmd command) error {
-	ctx := context.Background()
-
-	err := s.db.DangerouslyResetUsers(ctx)
-	if err != nil {
-		return err
-	}
-
-	return nil
+func Reset(s *app.State, cmd app.Command) error {
+	return s.DB.DangerouslyResetUsers(context.Background())
 }
 
-func handleUsers(s *state, cmd command) error {
-
+func Users(s *app.State, cmd app.Command) error {
 	ctx := context.Background()
-	users, err := s.db.GetUsers(ctx)
+	users, err := s.DB.GetUsers(ctx)
 	if err != nil {
 		return err
 	}
 
 	for i := range users {
 		user := users[i]
-		if user.Name == s.config.CurrentUsername {
+		if user.Name == s.Config.CurrentUsername {
 			fmt.Printf("* %s (current)\n", user.Name)
 		} else {
 			fmt.Printf("* %s\n", user.Name)
 		}
 	}
-
 	return nil
-
 }
