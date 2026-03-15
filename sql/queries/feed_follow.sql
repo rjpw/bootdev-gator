@@ -30,3 +30,12 @@ INNER JOIN feeds
     ON feed_follows.feed_id = feeds.id
 WHERE users.name = $1
 ORDER BY feed_name;
+
+-- name: DeleteFeedFollow :exec
+WITH feed_id AS (
+    SELECT id as feed_id FROM feeds
+    WHERE url = $1
+)
+DELETE FROM feed_follows
+WHERE feed_follows.user_id = $2
+AND feed_follows.feed_id = feed_id;

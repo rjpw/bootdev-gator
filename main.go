@@ -36,6 +36,7 @@ func main() {
 	cmds.Register("addfeed", app.RequireLogin(handler.AddFeed))
 	cmds.Register("feeds", app.RequireLogin(handler.Feeds))
 	cmds.Register("follow", app.RequireLogin(handler.Follow))
+	cmds.Register("unfollow", app.RequireLogin(handler.Unfollow))
 	cmds.Register("following", app.RequireLogin(handler.Following))
 
 	if len(os.Args) < 2 {

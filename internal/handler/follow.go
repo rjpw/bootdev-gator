@@ -51,3 +51,18 @@ func Following(s *app.State, cmd app.Command, user database.User) error {
 	}
 	return nil
 }
+
+func Unfollow(s *app.State, cmd app.Command, user database.User) error {
+
+	if len(cmd.Args) < 1 {
+		return errors.New("usage: unfollow <url>")
+	}
+
+	ctx := context.Background()
+	url := cmd.Args[0]
+
+	return s.DB.DeleteFeedFollow(ctx, database.DeleteFeedFollowParams{
+		Url:    url,
+		UserID: user.ID,
+	})
+}
