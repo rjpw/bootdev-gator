@@ -8,6 +8,8 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"os"
+	"os/signal"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,27 +52,6 @@ func AddFeed(s *app.State, cmd app.Command, user database.User) error {
 	return nil
 }
 
-func Agg(s *app.State, cmd app.Command, user database.User) error {
-	ctx := context.Background()
-
-	feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
-	if err != nil {
-		return fmt.Errorf("Error aggregating feed: %w", err)
-	}
-
-	feed.Channel.Description = html.UnescapeString(feed.Channel.Description)
-	feed.Channel.Title = html.UnescapeString(feed.Channel.Title)
-
-	for i := range feed.Channel.Item {
-		item := feed.Channel.Item[i]
-		item.Description = html.UnescapeString(item.Description)
-		item.Title = html.UnescapeString(item.Title)
-	}
-
-	fmt.Printf("%v", feed)
-	return nil
-}
-
 func Feeds(s *app.State, cmd app.Command, user database.User) error {
 	ctx := context.Background()
 	feeds, err := s.DB.GetFeeds(ctx)
@@ -88,13 +69,124 @@ func Feeds(s *app.State, cmd app.Command, user database.User) error {
 	return nil
 }
 
+func Agg(s *app.State, cmd app.Command, user database.User) error {
+
+	if len(cmd.Args) < 1 {
+		return errors.New("usage: agg <time_between_reqs> [max_duration]")
+	}
+
+	time_between_reqs, err := time.ParseDuration(cmd.Args[0])
+	if err != nil {
+		return err
+	}
+
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt)
+
+	ticker := time.NewTicker(time_between_reqs)
+	defer ticker.Stop()
+	done := make(chan bool)
+
+	// adds an optional safety net
+	// that stop the program after max_duration
+	if len(cmd.Args) > 1 {
+
+		fmt.Println("Collecting feeds every " + cmd.Args[0] + " or until " + cmd.Args[1] + " has elapsed")
+
+		max_duration, err := time.ParseDuration(cmd.Args[1])
+		if err != nil {
+			return err
+		}
+
+		go func() {
+			time.Sleep(max_duration)
+			done <- true
+		}()
+
+	} else {
+		fmt.Println("Collecting feeds every " + cmd.Args[0])
+	}
+
+	// scrape first Feed immediately
+	scrapeNextFeed(s, time.Now())
+
+	for {
+		select {
+		case <-sig:
+			fmt.Println("Interrupted!")
+			return nil
+		case <-done:
+			fmt.Println("Done!")
+			return nil
+		case t := <-ticker.C:
+			scrapeNextFeed(s, t)
+		}
+	}
+
+	// ctx := context.Background()
+
+	// feed, err := fetchFeed(ctx, "https://www.wagslane.dev/index.xml")
+	// if err != nil {
+	// 	return fmt.Errorf("Error aggregating feed: %w", err)
+	// }
+	// printFeed(feed)
+	// return nil
+}
+
+func scrapeNextFeed(s *app.State, t time.Time) {
+	fmt.Println("Current time: ", t)
+
+	feed, err := s.DB.GetNextFeedToFetch(context.Background())
+	if err != nil {
+		fmt.Println(err.Error())
+	}
+
+	scrapeFeed(s, feed)
+
+}
+
+func scrapeFeed(s *app.State, feedRow database.GetNextFeedToFetchRow) {
+
+	fmt.Fprintln(os.Stdout, "Fetching feed '", feedRow.Name, "' from ", feedRow.Url)
+
+	err := s.DB.MarkFeedFetched(context.Background(), feedRow.ID)
+	if err != nil {
+		fmt.Println(err.Error())
+	}
+
+	rssFeed, err := fetchFeed(context.Background(), feedRow.Url)
+	if err == nil {
+		printFeed(rssFeed)
+	} else {
+		fmt.Println(err.Error())
+	}
+
+}
+
+func printFeed(feed *integration.RSSFeed) error {
+
+	fmt.Printf("RSS Feed Title: %#v\n", html.UnescapeString(feed.Channel.Title))
+	fmt.Printf("    %#v\n", html.UnescapeString(feed.Channel.Description))
+	fmt.Println("------------------------------------------")
+
+	for i := range feed.Channel.Item {
+		item := feed.Channel.Item[i]
+		fmt.Printf(" -- %#v --\n", html.UnescapeString(item.Title))
+		fmt.Printf("    PubDate: %#v\n", html.UnescapeString(item.PubDate))
+		fmt.Printf("    %#v\n", html.UnescapeString(item.Description))
+		fmt.Println("------------------------------------------")
+	}
+
+	return nil
+}
+
 func fetchFeed(ctx context.Context, feedURL string) (*integration.RSSFeed, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", feedURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving feed: %w", err)
 	}
 	req.Header.Set("User-Agent", "gator")
-	req.Header.Set("accept", "application/xml")
+	// req.Header.Set("accept", "application/xml")
 
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {

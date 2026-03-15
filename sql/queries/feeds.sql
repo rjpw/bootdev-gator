@@ -28,3 +28,12 @@ WHERE name = $1;
 SELECT * FROM feeds
 WHERE url = $1;
 
+-- name: GetNextFeedToFetch :one
+SELECT id, name, url, last_fetched_at FROM feeds
+  ORDER BY last_fetched_at ASC NULLS FIRST
+  LIMIT 1;
+
+-- name: MarkFeedFetched :exec
+UPDATE feeds
+SET updated_at = LOCALTIMESTAMP, last_fetched_at = LOCALTIMESTAMP
+WHERE id = $1;
