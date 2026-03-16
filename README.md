@@ -84,6 +84,12 @@ go build -o gator
 # install to your machine
 go build -o gator && mv gator "$GOPATH/bin/"
 
+# create a config file
+export PGPASSWORD=postgres
+cat << eof > ~/.gatorconfig.json
+{"db_url":"postgres://postgres:${PGPASSWORD}@localhost:5432/gator?sslmode=disable"}
+eof
+
 # run without a command
 gator
 
