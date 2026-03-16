@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"database/sql"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -66,6 +68,35 @@ func Feeds(s *app.State, cmd app.Command, user database.User) error {
 			"\n  Created By: ",
 			feed.CreatedBy, "\n")
 	}
+	return nil
+}
+
+func Browse(s *app.State, cmd app.Command, user database.User) error {
+
+	browseLimit := 2
+	if len(cmd.Args) > 0 {
+		n, err := strconv.Atoi(cmd.Args[0])
+		if err != nil {
+			return err
+		}
+		browseLimit = n
+	}
+	posts, err := s.DB.GetPostsForUser(context.Background(), database.GetPostsForUserParams{
+		Name:  user.Name,
+		Limit: int32(browseLimit),
+	})
+	if err != nil {
+		return err
+	}
+
+	for i := range posts {
+		post := posts[i]
+		fmt.Print("Feed name: ", post.FeedName,
+			"\n  Title: ", post.Title,
+			"\n  Body:\n    ", post.Description.String, "\n")
+
+	}
+
 	return nil
 }
 
@@ -156,11 +187,38 @@ func scrapeFeed(s *app.State, feedRow database.GetNextFeedToFetchRow) {
 
 	rssFeed, err := fetchFeed(context.Background(), feedRow.Url)
 	if err == nil {
-		printFeed(rssFeed)
+		savePosts(s, rssFeed, feedRow)
 	} else {
 		fmt.Println(err.Error())
 	}
 
+}
+
+func savePosts(s *app.State, feed *integration.RSSFeed, feedRow database.GetNextFeedToFetchRow) error {
+
+	for i := range feed.Channel.Item {
+		item := feed.Channel.Item[i]
+		timeNow := time.Now()
+		pubDate, err := time.Parse(time.RFC1123Z, item.PubDate)
+		if err != nil {
+			return err
+		}
+		_, err = s.DB.CreatePost(context.Background(), database.CreatePostParams{
+			ID:          uuid.New(),
+			CreatedAt:   timeNow,
+			UpdatedAt:   timeNow,
+			Title:       html.UnescapeString(item.Title),
+			Description: sql.NullString{String: html.UnescapeString(item.Description), Valid: true},
+			PublishedAt: pubDate,
+			Url:         item.Link,
+			FeedID:      feedRow.ID,
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func printFeed(feed *integration.RSSFeed) error {

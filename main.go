@@ -38,6 +38,7 @@ func main() {
 	cmds.Register("follow", app.RequireLogin(handler.Follow))
 	cmds.Register("unfollow", app.RequireLogin(handler.Unfollow))
 	cmds.Register("following", app.RequireLogin(handler.Following))
+	cmds.Register("browse", app.RequireLogin(handler.Browse))
 
 	if len(os.Args) < 2 {
 		fmt.Println("Usage: gator <command> [args]")
